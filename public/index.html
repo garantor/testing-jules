@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Passkey PRF Demo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Passkey PRF Demo</h1>
+    <div id="auth-container">
+      <div class="form-container">
+        <h2>Register</h2>
+        <input type="text" id="register-username" placeholder="Enter username">
+        <button id="register-button">Register with Passkey</button>
+      </div>
+      <div class="form-container">
+        <h2>Login</h2>
+        <input type="text" id="login-username" placeholder="Enter username">
+        <button id="login-button">Login with Passkey</button>
+      </div>
+    </div>
+    <div id="status-container">
+      <h2>Status</h2>
+      <pre id="status"></pre>
+    </div>
+    <div id="prf-results-container" style="display: none;">
+        <h2>PRF Results</h2>
+        <pre id="prf-results"></pre>
+    </div>
+  </div>
+  <script src="https://unpkg.com/@simplewebauthn/browser/dist/bundle.umd.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>
