@@ -6,9 +6,10 @@ import {
   verifyRegistrationResponse,
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
+  VerifiedRegistrationResponse,
+  VerifiedAuthenticationResponse,
 } from '@simplewebauthn/server';
 import { Authenticator, User } from './types';
-import { isoUint8Array } from '@simplewebauthn/server/helpers';
 
 const app = express();
 const port = 3000;
@@ -54,7 +55,7 @@ app.post('/register/start', (req: Request, res: Response) => {
   const options = generateRegistrationOptions({
     rpName: 'Passkey PRF Demo',
     rpID: 'localhost',
-    userID: user.id,
+    userID: new TextEncoder().encode(user.id),
     userName: user.username,
     attestationType: 'none',
     excludeCredentials: authenticators.filter(auth => auth.userID === user.id).map(auth => ({
@@ -76,36 +77,34 @@ app.post('/register/finish', async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Session expired' });
   }
 
+  let verification: VerifiedRegistrationResponse;
   try {
-    const verification = await verifyRegistrationResponse({
+    verification = await verifyRegistrationResponse({
       response: req.body,
       expectedChallenge: `${challenge}`,
       expectedOrigin: 'http://localhost:3000',
       expectedRPID: 'localhost',
     });
-
-    const { verified, registrationInfo } = verification;
-
-    if (verified && registrationInfo) {
-      const { credentialPublicKey, credentialID, counter } = registrationInfo;
-      const newAuthenticator: Authenticator = {
-        credentialID,
-        credentialPublicKey,
-        counter,
-        userID: user.id,
-        transports: req.body.response.transports || [],
-      };
-      authenticators.push(newAuthenticator);
-    }
-
-    req.session.challenge = undefined;
-    req.session.user = undefined;
-
-    res.json({ verified });
   } catch (error) {
     const e = error as Error;
-    res.status(400).json({ error: e.message });
+    return res.status(400).json({ error: e.message });
   }
+
+  const { verified, registrationInfo } = verification;
+
+  if (verified && registrationInfo) {
+    const newAuthenticator: Authenticator = {
+      ...registrationInfo,
+      userID: user.id,
+      transports: req.body.response.transports || [],
+    };
+    authenticators.push(newAuthenticator);
+  }
+
+  req.session.challenge = undefined;
+  req.session.user = undefined;
+
+  res.json({ verified });
 });
 
 app.post('/login/start', async (req: Request, res: Response) => {
@@ -124,13 +123,6 @@ app.post('/login/start', async (req: Request, res: Response) => {
             transports: auth.transports,
         })),
         userVerification: 'preferred',
-        extensions: {
-            prf: {
-                eval: {
-                    first: new TextEncoder().encode('some-salt'),
-                },
-            },
-        },
     });
 
     req.session.challenge = options.challenge;
@@ -150,8 +142,9 @@ app.post('/login/finish', async (req: Request, res: Response) => {
         return res.status(400).json({ error: 'Authenticator not found' });
     }
 
+    let verification: VerifiedAuthenticationResponse;
     try {
-        const verification = await verifyAuthenticationResponse({
+        verification = await verifyAuthenticationResponse({
             response: req.body,
             expectedChallenge: `${challenge}`,
             expectedOrigin: 'http://localhost:3000',
@@ -159,20 +152,18 @@ app.post('/login/finish', async (req: Request, res: Response) => {
             authenticator: userAuthenticator,
             requireUserVerification: true,
         });
-
-        const { verified, authenticationInfo } = verification;
-
-        if (verified) {
-            const prfResults = req.body.response.clientExtensionResults.prf;
-            req.session.user = { id: authenticationInfo.credential.userID, username: users[authenticationInfo.credential.userID].username };
-            res.json({ verified, prfResults });
-        } else {
-            res.json({ verified });
-        }
     } catch (error) {
         const e = error as Error;
-        res.status(400).json({ error: e.message });
+        return res.status(400).json({ error: e.message });
     }
+
+    const { verified } = verification;
+
+    if (verified) {
+        req.session.user = { id: userAuthenticator.userID, username: users[userAuthenticator.userID].username };
+    }
+
+    res.json({ verified });
 });
 
 

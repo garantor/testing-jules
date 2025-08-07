@@ -5,7 +5,7 @@ export interface User {
   username: string;
 }
 
-export interface Authenticator extends AuthenticatorDevice {
+export type Authenticator = AuthenticatorDevice & {
   userID: string;
   transports: AuthenticatorTransport[];
-}
+};
