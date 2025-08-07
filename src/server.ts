@@ -40,7 +40,7 @@ app.use(session({
 }));
 
 // Routes
-app.post('/register/start', (req: Request, res: Response) => {
+app.post('/register/start', async (req: Request, res: Response) => {
   const { username } = req.body;
   if (!username) {
     return res.status(400).json({ error: 'Username is required' });
@@ -52,7 +52,7 @@ app.post('/register/start', (req: Request, res: Response) => {
   const user: User = { id: username, username };
   users[username] = user;
 
-  const options = generateRegistrationOptions({
+  const options = await generateRegistrationOptions({
     rpName: 'Passkey PRF Demo',
     rpID: 'localhost',
     userID: new TextEncoder().encode(user.id),
